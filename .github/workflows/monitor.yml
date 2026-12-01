@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
@@ -39,11 +39,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Playwright
-        timeout-minutes: 10
+      - name: Install Playwright (retries, then falls back to browser-only)
+        timeout-minutes: 20
         run: |
           pip install playwright
-          playwright install --with-deps chromium
+          ok=0
+          for i in 1 2; do
+            if playwright install --with-deps chromium; then
+              ok=1
+              break
+            fi
+            echo "Install with system packages failed (attempt $i)."
+            sleep 15
+          done
+          if [ "$ok" != "1" ]; then
+            echo "Falling back to browser-only install (skips the font downloads that fail)."
+            playwright install chromium
+          fi
 
       - name: Restore alert history
         uses: actions/cache@v4
